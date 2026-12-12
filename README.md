@@ -136,12 +136,23 @@ Run the worker and Python checks below. For live acceptance, use `BB_PLAYWRIGHT=
 
 ## Add a module
 
-Add its Chrome listeners under `extension/modules/` and register them in `extension/background.js`. Set its name and status in `extension/modules.json`. Use `event()` and `enqueue()` from `reporting.js` to submit its ID, target, verdict, decision reason, action, actual outcome and evidence. Add outcome-specific metrics or detail views to BB Web as needed. For website threats, call the shared alert helper after validating and recording a high-threat action. Target the affected top-level document when its ID is available. Modules 7–9 are planned. QR decoding is a later Module 1 feature.
+Add its Chrome listeners under `extension/modules/` and register them in `extension/background.js`. Set its name and status in `extension/modules.json`. Use `event()` and `enqueue()` from `reporting.js` to submit its ID, target, verdict, decision reason, action, actual outcome and evidence. Add outcome-specific metrics or detail views to BB Web as needed. For website threats, call the shared alert helper after validating and recording a high-threat action. Target the affected top-level document when its ID is available. Modules 7–9 are planned. QR destinations use Module 1 URL inference.
+
+## Scan current tab
+
+Reload BrowseBlock at `chrome://extensions` after an update, then refresh existing tabs. On an HTTP(S) page, open the popup and keep it open during **Scan current tab**. Seven rows summarize page URL phishing, XSS, credential harvesting, clickjacking, malicious redirects, cryptojacking and QR destinations. The highest severity wins. Missing checks, unreadable images or incomplete frame coverage are marked incomplete. A navigation invalidates the result and the popup stops waiting after 20 seconds.
+
+The scan inspects current scripts, form metadata and iframe layout in accessible HTTP(S) frames. Redirects use the top document's observed navigation chain. Mining checks combine current top-frame scripts and the worker's 60-second signal window. This snapshot cannot reconstruct removed content, predict future redirects or guarantee safety. Automatic monitoring continues separately.
+
+Module 1 reads up to 200 image and canvas elements per frame, including loaded offscreen images. Visible top-frame images are also checked automatically. Decoded HTTP(S) URLs are classified locally without opening them or following shortened links. The popup shows hostnames and verdicts. Repeated destinations reuse the document's cached result. Chrome's native QR detector is preferred. The bundled fallback handles clean upright QR images with numeric, alphanumeric or UTF-8 byte data and verifies parity without repairing damage. Rotated, embedded, obscured or stylized codes can be missed. Cross-origin pixel restrictions, unloaded images, images above 16 megapixels and non-web payloads can limit coverage. CSS backgrounds, inline SVG and video are outside this scan.
+
+To check in Chrome, use a page with a same-origin QR image encoding a known HTTPS test URL. Verify the hostname appears without navigation, then replace the image with a blank canvas and rescan. Confirm that the previous destination disappears.
 
 ## Verification
 
 ```sh
 node tests/extension.mjs
+node tests/tab-scan.mjs
 node tests/alerts.mjs
 node tests/xss.mjs
 node tests/credentials.mjs

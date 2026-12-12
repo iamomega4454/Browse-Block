@@ -48,6 +48,12 @@ function queue(context,kind,requestId) {
   writes = task.catch(console.error);
   return task;
 }
+export async function manualMining(tabId,documentId) {
+  await writes;
+  const docs = (await chrome.storage.session.get(stateKey))[stateKey];
+  const entry = docs?.[tabId+'/'+documentId];
+  return entry && Date.now()-entry.start < 60000 ? entry.level : 0;
+}
 export function registerMining() {
   chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
     if (msg.type !== 'MINING_SIGNAL' || sender.id !== chrome.runtime.id || sender.frameId !== 0 ||

@@ -1,13 +1,4 @@
-/**
- * Popup UI for BB-Extension Module1.
- *
- * Talks to the background service worker via runtime.sendMessage:
- * - GET_STATUS: model readiness
- * - SCAN_URL: scan the active tab's URL on demand
- * - TOGGLE_BLOCKING: enable/disable high-threat URL warnings
- * - GET_RECENT: list recent scans
- */
-
+// Module 1 through Module 6 and Module 10 — popup controls.
 // Shared by Module 1 and Module 10 — scan status display.
 const statusEl = document.getElementById('status');
 // Module 1 — URL scan and warning controls.
@@ -76,13 +67,13 @@ function escapeHtml(s) {
 
 async function loadStatus() {
   const res = await send({ type: 'GET_STATUS' });
+  if (scanStarted) return;
   if (res.error) {
     setStatus('Extension starting…', '');
     return;
   }
   if (!res.modelReady) {
     setStatus('Model not loaded: ' + (res.modelError || 'unknown'), 'err');
-    scanBtn.disabled = true;
     return;
   }
   setStatus('Model ready · local XGBoost', 'ok');
@@ -102,40 +93,38 @@ async function loadSettings() {
     : 'Warnings disabled';
 }
 
+// Module 1 through Module 6 — publish one verdict after all checks settle.
+let scanStarted = false;
 async function scanActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.url) {
-    setStatus('No scannable tab.', '');
-    return;
-  }
-  // Don't scan extension/interstitial pages.
-  if (tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
-    setStatus('Cannot scan this page.', '');
-    return;
-  }
-
+  scanStarted = true;
+  const checks = document.getElementById('checks');
+  checks.replaceChildren();
   scanBtn.disabled = true;
   scanBtn.textContent = 'Scanning…';
-  setStatus('Scanning ' + new URL(tab.url).hostname + '…', '');
-
+  setStatus('Checking current tab…');
+  let timer;
   try {
-    const res = await send({ type: 'SCAN_URL', url: tab.url });
-    if (!res.ok) {
-      setStatus('Scan failed: ' + res.error, 'err');
-      return;
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!/^https?:/.test(tab?.url)) throw Error('Open an HTTP or HTTPS page to scan.');
+    const result = await Promise.race([scanDocument(tab,send),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Scan timed out. Try again.')),20000);
+    })]);
+    for (const row of result.rows) {
+      const line=document.createElement('div');
+      const value=document.createElement('span');
+      value.textContent=row.label;
+      if (row.level) value.className='risk';
+      line.append(row.name,value);
+      checks.append(line);
     }
-    const r = res.result;
-    const isThreat = r.category === 'High Threat';
-    setStatus(
-      isThreat
-        ? `High threat: ${(r.confidence * 100).toFixed(1)}%`
-        : `Legitimate: ${(r.confidence * 100).toFixed(1)}%`,
-      isThreat ? 'err' : 'ok'
-    );
+    setStatus(result.summary,result.level?'err':result.partial?'':'ok');
     await loadRecent();
+  } catch (error) {
+    setStatus('Scan incomplete · '+error.message,'err');
   } finally {
-    scanBtn.disabled = false;
-    scanBtn.textContent = 'Scan current tab';
+    clearTimeout(timer);
+    scanBtn.disabled=false;
+    scanBtn.textContent='Scan current tab';
   }
 }
 

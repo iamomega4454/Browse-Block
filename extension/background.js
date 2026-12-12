@@ -1,9 +1,9 @@
 // Module 6 — mining resource monitoring.
-import {registerMining} from "./modules/cryptojacking/module.js";
+import {registerMining,manualMining} from "./modules/cryptojacking/module.js";
 // Module 5 — clickjacking monitoring.
 import {registerClickjacking} from "./modules/clickjacking/module.js";
 // Module 4 — redirect monitoring.
-import {registerRedirects} from "./modules/redirect/module.js";
+import {registerRedirects,manualRedirect} from "./modules/redirect/module.js";
 // Module 1 — URL phishing entry point.
 import { registerUrl } from './modules/url/module.js';
 // Module 2 — XSS detection and blocking.
@@ -25,3 +25,12 @@ async function schedule() {
   await sync();
 }
 void schedule();
+
+// Module 4 and Module 6 — read only the popup's current document signals.
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if (msg.type !== 'TAB_SIGNALS' || sender.url !== chrome.runtime.getURL('popup.html')) return;
+  const {tabId,documentId,url} = msg;
+  Promise.all([manualRedirect(tabId,documentId,url).catch(()=>null),
+    manualMining(tabId,documentId).catch(()=>null)]).then(([redirect,mining])=>reply({redirect,mining}));
+  return true;
+});

@@ -36,7 +36,7 @@
     catch { dialog.remove(); style.remove(); return false; }
   }
 
-  function check(script) {
+  function check(script, manual = false) {
     const type = script.type.trim().toLowerCase();
     if (type && !['module','text/javascript','application/javascript','text/ecmascript','application/ecmascript'].includes(type)) return;
     let finding;
@@ -51,6 +51,7 @@
       finding = browseBlockInspectScript(script.textContent, type === 'module');
     }
     if (!finding) return;
+    if (manual) return finding.sink === 'script.src' ? 1 : 2;
     updateRoute();
     const key = finding.source + '/' + finding.sink;
     if (seen.has(key)) return;
@@ -58,6 +59,14 @@
     const shown = finding.sink !== 'script.src' && warn(finding.source + ' flows into ' + finding.sink);
     chrome.runtime.sendMessage({type: 'XSS_FINDING', ...finding, shown}).then(reply => { if (!reply?.stored) seen.delete(key); }, () => seen.delete(key));
   }
+  globalThis.bbXss = () => {
+    let level = 0;
+    for (const script of document.querySelectorAll('script')) {
+      level = Math.max(level, check(script,true) || 0);
+      if (level === 2) break;
+    }
+    return level;
+  };
   const pending = new Set();
   let timer;
   function queue(script) {

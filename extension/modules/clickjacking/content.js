@@ -9,6 +9,14 @@
     setTimeout(scan, 150);
   }
   const resize = new ResizeObserver(schedule);
+  globalThis.bbClick = () => {
+    let level = 0;
+    for (const frame of document.querySelectorAll('iframe')) {
+      const e = inspectClickjackingFrame(frame);
+      if (e) level = Math.max(level, e.overlap && e.layout === 'Nearly transparent' ? 2 : 1);
+    }
+    return level;
+  };
   function scan() {
     pending = false;
     for (const frame of watched) {

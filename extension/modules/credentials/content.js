@@ -70,6 +70,7 @@
     })]).then(reply => {
       clearTimeout(timeout);
       state.known = reply?.ready === true && reply.known === true;
+      state.available = reply?.ready === true;
       state.ready = true;
       for (const candidate of state.forms) {
         if (candidate.isConnected !== false) recordObservation(candidate, inspect(candidate));
@@ -183,5 +184,25 @@
     for (const element of root.querySelectorAll('*')) if (element.shadowRoot) scan(element.shadowRoot);
     observe();
   }
+  globalThis.bbForms = async () => {
+    const jobs = [];
+    function collect(root) {
+      for (const form of root.querySelectorAll('form')) {
+        for (const button of [null,...Array.from(form.elements).filter(el=>el.matches('[formaction],[formmethod]'))]) {
+          const result = inspect(form,button);
+          if (result) jobs.push({form,button,state:lookup(form,result)});
+        }
+      }
+      for (const el of root.querySelectorAll('*')) if (el.shadowRoot) collect(el.shadowRoot);
+    }
+    collect(document);
+    await Promise.all(jobs.map(job=>job.state.promise));
+    let level = 0;
+    for (const {form,button} of jobs) {
+      const verdict = inspect(form,button)?.verdict;
+      level = Math.max(level, verdict === 'High Threat' ? 2 : verdict === 'Suspicious' ? 1 : 0);
+    }
+    return {level, partial:jobs.some(job=>!job.state.available)};
+  };
   scan(document);
 })();

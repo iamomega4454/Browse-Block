@@ -86,7 +86,7 @@ async function navigate({ url, frameId, tabId, documentId }, token) {
 }
 // Module 1 — website QR destinations share manual scan inference and TreeSHAP evidence.
 function qrSender(sender) {
-  if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) ||
+  if (sender.id !== chrome.runtime.id || !Number.isInteger(sender.frameId) || sender.frameId < 0 || !Number.isInteger(sender.tab?.id) ||
       !sender.documentId || !/^https?:\/\//i.test(sender.url)) throw new Error('Invalid QR source');
 }
 async function scanQr(msg,sender) {
@@ -97,14 +97,20 @@ async function scanQr(msg,sender) {
   report.evidence.pageHost = new URL(sender.url).hostname;
   report.reason = 'URL decoded from a website QR code';
   if (result.category === 'High Threat' && (await settings()).blockingEnabled) {
-    const shown = await notifyThreat(sender.tab.id,1,result.category,'QR detected',sender.documentId);
+    let documentId = sender.documentId;
+    if (sender.frameId !== 0) {
+      const frames = await chrome.webNavigation.getAllFrames({tabId:sender.tab.id}).catch(()=>null);
+      documentId = frames?.some(f=>f.documentId===sender.documentId) &&
+        frames.find(f=>f.frameId===0)?.documentId;
+    }
+    const shown = documentId && await notifyThreat(sender.tab.id,1,result.category,'QR detected',documentId);
     report.action = 'Show QR warning';
     report.outcome = shown ? 'Warning shown' : 'Warning unavailable';
     if (shown) await recordUsage(1,'On-page warnings shown');
   }
   await enqueue(report);
   await recordUsage(1,'QR URLs scanned');
-  return {ok:true};
+  return {ok:true,category:result.category,host:result.url};
 }
 export function registerUrl() {
   chrome.webNavigation.onBeforeNavigate.addListener(({frameId,tabId}) => {
@@ -125,7 +131,7 @@ export function registerUrl() {
     LOAD_QR_DECODER: async (_,sender) => {
       qrSender(sender);
       await chrome.scripting.executeScript({target:{tabId:sender.tab.id,documentIds:[sender.documentId]},
-        files:['vendor/html5-qrcode/html5-qrcode.min.js'],world:'ISOLATED'});
+        files:['modules/url/qr-decoder.js'],world:'ISOLATED'});
       return {ok:true};
     },
     SCAN_QR_URL: scanQr,

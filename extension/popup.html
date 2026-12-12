@@ -74,12 +74,16 @@
     .item-badge.legit { background: var(--bb-black); color: var(--bb-white); }
     .empty { color: var(--bb-black); font-size: 12px; padding: 10px 0; }
     .fine { font-size: 11px; color: var(--bb-black); line-height: 1.5; margin-top: 14px; }
+    #checks > div {display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:4px 0}
+    #checks span {text-align:right;white-space:pre-line;overflow-wrap:anywhere;max-width:55%}
+    #checks .risk {color:var(--bb-red);font-weight:bold}
+    #checks:not(:empty) {margin:10px 0;max-height:210px;overflow:auto}
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="header">
-      <div class="badge">&var(--bb-black);</div>
+      <div class="badge">B</div>
       <h1>BrowseBlock</h1>
     </div>
 
@@ -87,8 +91,10 @@
       Loading…
     </div>
 
+    <!-- Module 1 through Module 6 — current document results. -->
+    <div id="checks" aria-live="polite"></div>
     <div class="controls">
-      <!-- Module 1 — manual URL scan. -->
+      <!-- Module 1 — combined tab scan. -->
       <button class="btn" id="scanBtn">Scan current tab</button>
       <!-- Module 10 — manual installed-extension scan. -->
       <button class="btn" id="inventory">Scan installed extensions</button>
@@ -105,7 +111,7 @@
 
     <!-- Module 1 — recent URL scan results. -->
     <div class="recent">
-      <div class="recent-title">Recent scans</div>
+      <div class="recent-title">Recent URL scans</div>
       <div id="recentList">
         <div class="empty">No scans yet.</div>
       </div>
@@ -116,6 +122,7 @@
     </p>
   </div>
 
+  <script src="tab-scan.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

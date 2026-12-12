@@ -70,9 +70,19 @@ function finish(d,blocked=false) {
     hops = hops.slice(-20);
     const interaction = !!s.input && at-s.input<3000;
     for (const key of Object.keys(s)) delete s[key];
-    if (!blocked) Object.assign(s,{page:target,secure:d.url.startsWith('https:'),doc:d.documentId,at,hops});
+    if (!blocked) Object.assign(s,{page:target,secure:d.url.startsWith('https:'),doc:d.documentId,at,hops,interaction});
     if (hops.length) void report(d,hops,interaction,blocked).catch(console.error);
   });
+}
+export async function manualRedirect(tabId,documentId,url) {
+  await pending.get(tabId);
+  const key = 'redirect:'+tabId;
+  const state = (await chrome.storage.session.get(key))[key];
+  if (!state || state.doc !== documentId || state.page !== host(url)) return null;
+  if (!state.hops.length) return 0;
+  const [known,score] = await Promise.all([knownHost(state.page),evaluateUrl(url,documentId)]);
+  const finding = assess(state.hops,known,score.result,state.interaction);
+  return finding ? (finding.verdict === 'High Threat' ? 2 : 1) : 0;
 }
 export function registerRedirects() {
   chrome.runtime.onMessage.addListener((m,sender)=>{

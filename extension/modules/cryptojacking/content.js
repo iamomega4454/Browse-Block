@@ -7,11 +7,25 @@
     last.set(kind,now);
     chrome.runtime.sendMessage({type:'MINING_SIGNAL',kind}).catch(()=>last.delete(kind));
   }
-  function inspect(script) {
+  function inspect(script, manual = false) {
     if (script.src || script.textContent.length > 32768 ||
         !['','module','text/javascript','application/javascript'].includes(script.type.trim().toLowerCase())) return;
-    if (/\bnew\s+CoinHive\s*\.\s*(Anonymous|User)\s*\(/.test(script.textContent)) signal('inline');
+    if (/\bnew\s+CoinHive\s*\.\s*(Anonymous|User)\s*\(/.test(script.textContent)) {
+      if (manual === true) return true;
+      signal('inline');
+    }
   }
+  globalThis.bbMining = config => {
+    for (const script of document.querySelectorAll('script')) {
+      if (inspect(script,true)) return 1;
+      if (!script.src) continue;
+      try {
+        const url = new URL(script.src);
+        if (url.host === config.scriptHost && url.pathname === config.scriptPath) return 1;
+      } catch {}
+    }
+    return 0;
+  };
   function scan(node) {
     if (node.nodeType !== 1) return;
     if (node.localName === 'script') inspect(node);

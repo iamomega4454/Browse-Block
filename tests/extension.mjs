@@ -215,5 +215,16 @@ await until(()=>alerts.some(a=>a.msg.moduleId===6 && a.options.documentId==='com
 ruleMatch.fire({rule:{rulesetId:'mining_resources',ruleId:1},request:{tabId:4,type:'script',
   url:'https://unit.test/inert.js',initiator:'https://news.example.test'}});
 await until(()=>sent.some(x=>x.module===6 && x.outcome==='Blocked'));
+// Module 4 and Module 6 — manual signals cannot leak across documents.
+const signals = (tabId,documentId,url)=>send({type:'TAB_SIGNALS',tabId,documentId,url},
+  {url:chrome.runtime.getURL('popup.html')});
+assert.equal((await signals(33,'redirect-destination',url)).redirect,2);
+assert.equal((await signals(33,'other',url)).redirect,null);
+assert.equal((await signals(4,'compute-page',miningSender.url)).mining,2);
+assert.equal((await signals(4,'other',miningSender.url)).mining,0);
+// Module 1 — QR scans return a hostname and verdict to the source document.
+const qr = await send({type:'SCAN_QR_URL',url},miningSender);
+assert.equal(qr.category,'High Threat');
+assert.equal(qr.host,new URL(url).hostname);
 console.log('Worker integration passed');
 if(process.argv.includes('--fixture')) console.log(JSON.stringify([incident, sent.find(x=>x.verdict==='Legitimate'), usage, scripts, credentials]));
